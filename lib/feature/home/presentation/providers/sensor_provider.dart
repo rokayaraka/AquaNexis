@@ -71,6 +71,22 @@ class SensorProvider extends ChangeNotifier {
     });
   }
 
+  void sendFeedingCommand({
+    required double weightGrams,
+    required int angle,
+    int? intervalHours,
+  }) {
+    final message = <String, dynamic>{
+      'type': 'servo_control',
+      'servo_id': 'feeder',
+      'angle': angle,
+      'weight_grams': weightGrams,
+      ...?(intervalHours == null ? null : {'interval_hours': intervalHours}),
+    };
+
+    _webSocketService.send(message);
+  }
+
   double? _parseDouble(dynamic value) {
     if (value is num) {
       return value.toDouble();

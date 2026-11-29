@@ -1,6 +1,7 @@
 import 'package:aqua_nexis/feature/auth/presentation/screens/sign_in_screen.dart';
 import 'package:aqua_nexis/feature/auth/presentation/widgets/logo_animation.dart';
 import 'package:flutter/material.dart';
+import 'package:aqua_nexis/core/service/alert_notification/notification_services.dart';
 import 'package:aqua_nexis/core/storage/auth_storage.dart';
 import 'package:lottie/lottie.dart';
 import '../../../../app/app_colors.dart';
@@ -19,9 +20,16 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 4600), () {
+    Future.delayed(const Duration(milliseconds: 4600), () async {
       if (!mounted) return;
-      final destination = AuthStorage.hasUserData
+
+      final hasUserData = AuthStorage.hasUserData;
+      if (hasUserData) {
+        await NotificationService().initialize();
+      }
+
+      if (!mounted) return;
+      final destination = hasUserData
           ? HomeScreen.routeName
           : SignInScreen.routeName;
       Navigator.pushNamedAndRemoveUntil(context, destination, (route) => false);

@@ -1,7 +1,7 @@
 class Urls {
   //static const String baseUrl = "https://objectives-renewable-minority-drivers.trycloudflare.com";
   static const String baseUrl =
-      "https://dir-stones-keep-mumbai.trycloudflare.com";
+      "https://disclosure-mailing-activities-alumni.trycloudflare.com";
   static const String loginUrl = "$baseUrl/api/login/";
   static const String registerUrl = "$baseUrl/api/register/";
   static const String temperatureHistoryUrl =

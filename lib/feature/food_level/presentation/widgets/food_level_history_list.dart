@@ -16,7 +16,7 @@ class FoodLevelHistoryList extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       itemCount: history.length,
       itemBuilder: (context, index) {
-        final item = history[index];
+        final item = history[history.length - 1 - index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Card(

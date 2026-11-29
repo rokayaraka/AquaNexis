@@ -65,14 +65,42 @@ class FoodLevelHistoryProvider extends ChangeNotifier {
         ? body['data'] as List
         : const [];
 
-    return rawItems
-        .whereType<Map>()
-        .map(
-          (item) => FoodLevelHistoryModel.fromJson(
-            Map<String, dynamic>.from(item),
-          ),
-        )
-        .toList();
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    final minuteBuckets = <int, List<double>>{};
+
+    for (final item in rawItems.whereType<Map>()) {
+      final reading = FoodLevelHistoryModel.fromJson(
+        Map<String, dynamic>.from(item),
+      );
+      final recordedAt = reading.recordedAt?.toLocal();
+      if (recordedAt == null || recordedAt.isBefore(cutoff)) {
+        continue;
+      }
+
+      final minute =
+          DateTime(
+            recordedAt.year,
+            recordedAt.month,
+            recordedAt.day,
+            recordedAt.hour,
+            recordedAt.minute,
+          ).millisecondsSinceEpoch ~/
+          Duration.millisecondsPerMinute;
+      minuteBuckets.putIfAbsent(minute, () => []).add(reading.weight);
+    }
+
+    return minuteBuckets.entries.map((entry) {
+      final weights = entry.value;
+      final average =
+          weights.reduce((value, next) => value + next) / weights.length;
+      return FoodLevelHistoryModel(
+        weight: average,
+        recordedAt: DateTime.fromMillisecondsSinceEpoch(
+          entry.key * Duration.millisecondsPerMinute,
+          isUtc: false,
+        ),
+      );
+    }).toList()..sort((a, b) => a.recordedAt!.compareTo(b.recordedAt!));
   }
 
   void _setError(String message) {

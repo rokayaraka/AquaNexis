@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../../app/app_colors.dart';
+import '../../../home/presentation/providers/sensor_provider.dart';
 import '../../../shared/utils/validators.dart';
 
 class Feeding extends StatefulWidget {
@@ -16,6 +18,7 @@ class _FeedingState extends State<Feeding> {
   final TextEditingController _timeController = TextEditingController();
   // ignore: prefer_final_fields
   bool _isSaveing = false;
+  String? _selectedSchedule;
   @override
   void dispose() {
     _weightController.dispose();
@@ -106,7 +109,7 @@ class _FeedingState extends State<Feeding> {
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: _onTapInstatntFeed,
-                  child: Text('Insatnt Feed'),
+                  child: Text('Instant Feed'),
                 ),
               ],
             ),
@@ -117,24 +120,62 @@ class _FeedingState extends State<Feeding> {
   }
 
   void _onChanged(String? value) {
-    // Handle the selected value
+    setState(() {
+      _selectedSchedule = value;
+    });
   }
+
   void _onTapSave() {
     if (_formKey.currentState?.validate() ?? false) {
+      final weightGrams = double.tryParse(_weightController.text.trim());
+      final intervalHours = int.tryParse(_selectedSchedule ?? '');
+      if (weightGrams == null || intervalHours == null) {
+        return;
+      }
+
       setState(() {
         _isSaveing = true;
       });
-      // Perform save operation here
-      // After saving, reset the form and update the state
+
+      context.read<SensorProvider>().sendFeedingCommand(
+        weightGrams: weightGrams,
+        angle: 0,
+        intervalHours: intervalHours,
+      );
+
       setState(() {
         _isSaveing = false;
         _weightController.clear();
         _timeController.clear();
+        _selectedSchedule = null;
       });
     }
   }
 
   void _onTapInstatntFeed() {
-    // Perform instant feed operation here
+    final weightGrams = double.tryParse(_weightController.text.trim());
+    if (weightGrams == null) {
+      return;
+    }
+
+    final foodLevel = context.read<SensorProvider>().weight;
+    if (foodLevel == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Food level is not available yet.')),
+      );
+      return;
+    }
+
+    if (foodLevel <= weightGrams) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Low food level.')));
+      return;
+    }
+
+    context.read<SensorProvider>().sendFeedingCommand(
+      weightGrams: weightGrams,
+      angle: 0,
+    );
   }
 }

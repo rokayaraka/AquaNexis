@@ -10,6 +10,29 @@ class FoodLevelHistoryLineChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sortedHistory =
+        history.where((item) => item.recordedAt != null).toList()
+          ..sort((a, b) => a.recordedAt!.compareTo(b.recordedAt!));
+    final firstTime = sortedHistory.isEmpty
+        ? 0.0
+        : (sortedHistory.first.recordedAt!.toLocal().millisecondsSinceEpoch /
+                  Duration.millisecondsPerMinute)
+              .toDouble();
+    final lastTime = sortedHistory.isEmpty
+        ? 0.0
+        : (sortedHistory.last.recordedAt!.toLocal().millisecondsSinceEpoch /
+                  Duration.millisecondsPerMinute)
+              .toDouble();
+    final spots = [
+      for (final item in sortedHistory)
+        FlSpot(
+          (item.recordedAt!.toLocal().millisecondsSinceEpoch /
+                  Duration.millisecondsPerMinute)
+              .toDouble(),
+          item.weight,
+        ),
+    ];
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: SizedBox(
@@ -19,10 +42,11 @@ class FoodLevelHistoryLineChart extends StatelessWidget {
             LineChartData(
               minY: -100,
               maxY: 1100,
-              minX: -5,
-              maxX: (history.length - 1).clamp(1, double.infinity).toDouble(),
+              minX: firstTime,
+              maxX: lastTime > firstTime ? lastTime : firstTime + 1,
               gridData: const FlGridData(show: false),
               borderData: FlBorderData(show: true),
+
               titlesData: FlTitlesData(
                 leftTitles: AxisTitles(
                   sideTitles: SideTitles(
@@ -44,36 +68,21 @@ class FoodLevelHistoryLineChart extends StatelessWidget {
                   sideTitles: SideTitles(
                     showTitles: true,
                     reservedSize: 28,
-                    interval: _bottomTitleInterval,
+                    interval: _bottomTitleInterval(firstTime, lastTime),
                     getTitlesWidget: (value, meta) {
-                      final index = value.round();
-                      if (index < 0 || index >= history.length) {
-                        return const SizedBox.shrink();
-                      }
+                      final date = DateTime.fromMillisecondsSinceEpoch(
+                        value.round() * Duration.millisecondsPerMinute,
+                        isUtc: false,
+                      ).toLocal();
                       return Text(
-                        '${index + 1}',
+                        '${date.month}/${date.day}',
                         style: const TextStyle(fontSize: 10),
                       );
                     },
                   ),
                 ),
               ),
-              lineBarsData: [
-                LineChartBarData(
-                  spots: [
-                    for (var index = 0; index < history.length; index++)
-                      FlSpot(index.toDouble(), history[index].weight),
-                  ],
-                  isCurved: true,
-                  color: Colors.cyan,
-                  barWidth: 1.5,
-                  dotData: const FlDotData(show: true),
-                  belowBarData: BarAreaData(
-                    show: true,
-                    color: Colors.cyan.withValues(alpha: 0.15),
-                  ),
-                ),
-              ],
+              lineBarsData: _buildLineBars(spots),
             ),
           ),
         ),
@@ -81,8 +90,63 @@ class FoodLevelHistoryLineChart extends StatelessWidget {
     );
   }
 
-  double get _bottomTitleInterval {
-    if (history.length <= 5) return 1;
-    return (history.length / 5).ceilToDouble();
+  double _bottomTitleInterval(double firstTime, double lastTime) {
+    final spanInMinutes = lastTime - firstTime;
+    if (spanInMinutes <= 24 * 60) {
+      return 60;
+    }
+    return 24 * 60;
+  }
+
+  List<LineChartBarData> _buildLineBars(List<FlSpot> spots) {
+    if (spots.length < 2) return [];
+
+    const threshold = 100.0;
+    final bars = <LineChartBarData>[];
+    var segmentSpots = <FlSpot>[spots.first];
+    var isBelowThreshold = spots.first.y < threshold;
+
+    void addSegment() {
+      if (segmentSpots.length < 2) return;
+
+      final color = isBelowThreshold ? Colors.red : Colors.green;
+      bars.add(
+        LineChartBarData(
+          spots: segmentSpots,
+          isCurved: false,
+          color: color,
+          barWidth: 1.5,
+          dotData: const FlDotData(show: false),
+          belowBarData: BarAreaData(
+            show: true,
+            color: color.withValues(alpha: 0.5),
+          ),
+        ),
+      );
+    }
+
+    for (var index = 1; index < spots.length; index++) {
+      final start = spots[index - 1];
+      final end = spots[index];
+      final endIsBelowThreshold = end.y < threshold;
+
+      if (endIsBelowThreshold == isBelowThreshold) {
+        segmentSpots.add(end);
+        continue;
+      }
+
+      final crossingX =
+          start.x +
+          ((threshold - start.y) / (end.y - start.y)) * (end.x - start.x);
+      final crossing = FlSpot(crossingX, threshold);
+      segmentSpots.add(crossing);
+      addSegment();
+
+      isBelowThreshold = endIsBelowThreshold;
+      segmentSpots = [crossing, end];
+    }
+
+    addSegment();
+    return bars;
   }
 }

@@ -109,7 +109,12 @@ class _AquaNexisWifiConnectionState extends State<AquaNexisWifiConnection> {
         password: _passwordController.text,
         server: "",
         deviceId: "",
-        deviceWebSocketUrl: AuthStorage.userData?.deviceWebSocketUrl ?? "",
+        deviceWebSocketUrl:
+            AuthStorage.userData?.deviceWebSocketUrl.replaceFirst(
+              "ws",
+              "wss",
+            ) ??
+            "",
       ),
     );
   }
